@@ -96,8 +96,6 @@ class MySQLReplayStorageTest {
 
     private MySQLReplayStorage storage;
     private byte[] storedBytes;
-    private TestLogHandler logHandler;
-    private Logger logger;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -106,9 +104,7 @@ class MySQLReplayStorageTest {
         when(pluginMeta.getVersion()).thenReturn(VersionUtil.MIN_RECORDING_VERSION);
         when(plugin.getFoliaLib()).thenReturn(foliaLib);
         when(foliaLib.getScheduler()).thenReturn(scheduler);
-        logHandler = new TestLogHandler();
-        logger = testLogger(logHandler);
-        when(plugin.getLogger()).thenReturn(logger);
+        when(plugin.getLogger()).thenReturn(Logger.getLogger("MySQLReplayStorageTest"));
 
         doAnswer(invocation -> {
             java.util.function.Consumer<WrappedTask> consumer = invocation.getArgument(0);
@@ -231,16 +227,17 @@ class MySQLReplayStorageTest {
     }
 
     @Test
-    void saveReplay_whenMySqlPacketIsTooLarge_logsReplayAndLimitSizes() throws Exception {
+    void saveReplay_whenMySqlPacketIsTooLarge_throwsFriendlyLimitException() throws Exception {
         when(saveStatement.executeUpdate()).thenThrow(new SQLException(
                 "Packet for query is too large (17,704,403 > 16,777,216). You can change this value on the server by setting the 'max_allowed_packet' variable."));
 
         java.util.concurrent.CompletionException thrown = assertThrows(java.util.concurrent.CompletionException.class,
                 () -> storage.saveReplay("oversized", sampleTimeline()).join());
 
-        assertTrue(thrown.getCause() instanceof RuntimeException);
-        assertTrue(logHandler.contains(Level.WARNING,
-                "Failed to save replay 'oversized': replay archive size 17,704,403 bytes (16.88 MiB) exceeds the MySQL max_allowed_packet limit of 16,777,216 bytes (16.00 MiB)."));
+        assertTrue(thrown.getCause() instanceof ReplayStoragePacketLimitException);
+        assertEquals(
+                "replay archive size 16.88 MiB exceeds the MySQL max_allowed_packet limit of 16.00 MiB. Increase max_allowed_packet on the database server or use file storage.",
+                thrown.getCause().getMessage());
     }
 
     @Test
@@ -496,7 +493,6 @@ class MySQLReplayStorageTest {
                 new TimelineEvent.PlayerQuit(10, "uuid-1")
         );
     }
-
     private void givenReplayData(byte[] data) throws Exception {
         when(selectResultSet.getLong("data_size")).thenReturn((long) data.length);
         when(selectResultSet.getBlob("data")).thenReturn(null);
