@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 2026-12-14: Replay playback and seeking preserve disconnect gaps and recreate recorded players when they rejoin, without leaving stale fake players behind.
 - 2026-12-14: Players reappear after respawning during playback and seeking, with best-effort respawn detection for older recordings ([#108](https://github.com/JustinDevB/BetterReplay/issues/108)).
 - 2026-12-14: Incompatible MySQL replays now tell viewers which BetterReplay version is required and which version is running, without logging a severe stack trace ([#96](https://github.com/JustinDevB/BetterReplay/issues/96)).
+- 2026-06-17: Plugin shutdown now waits for in-flight MySQL replay writes to finish before closing the Hikari pool, avoiding `No operations allowed after connection closed` errors when auto-record saves during disable.
 
 ## [1.5.2] - 2026-11-26
 
